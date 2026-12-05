@@ -19,6 +19,24 @@ const repoInfo = {
   repo: 'le-repo',
 };
 
+function mockPullRequest(overrides: object = {}) {
+  return {
+    title: 'test-pr',
+    number: 1,
+    author: { login: 'renovate' },
+    mergeable: 'MERGEABLE',
+    reviewDecision: 'APPROVED',
+    changedFiles: 1,
+    files: {
+      nodes: [{ path: 'yarn.lock' }],
+    },
+    commits: {
+      nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }],
+    },
+    ...overrides,
+  };
+}
+
 describe('mergeDependencyPRs', () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -264,6 +282,95 @@ describe('mergeDependencyPRs', () => {
       repo: 'le-repo',
       pull_number: 1,
     });
+  });
+
+  it('should pass the merge method when provided', async () => {
+    jest.useFakeTimers({ now: new Date('2022-06-27T00:00:00.000Z') });
+
+    mockClient.graphql.mockResolvedValueOnce({
+      repository: {
+        pullRequests: {
+          nodes: [mockPullRequest({ author: { login: 'renovate' } })],
+        },
+      },
+    });
+
+    await mergeDependencyPRs(client, repoInfo, log, 0, client, {
+      mergeMethod: 'squash',
+    });
+    expect(mockClient.rest.pulls.merge).toHaveBeenCalledWith({
+      owner: 'le-owner',
+      repo: 'le-repo',
+      pull_number: 1,
+      merge_method: 'squash',
+    });
+  });
+
+  it('should not set a merge method by default', async () => {
+    jest.useFakeTimers({ now: new Date('2022-06-27T00:00:00.000Z') });
+
+    mockClient.graphql.mockResolvedValueOnce({
+      repository: {
+        pullRequests: {
+          nodes: [mockPullRequest({ author: { login: 'renovate' } })],
+        },
+      },
+    });
+
+    await mergeDependencyPRs(client, repoInfo, log, 0);
+    expect(mockClient.rest.pulls.merge).toHaveBeenCalledWith({
+      owner: 'le-owner',
+      repo: 'le-repo',
+      pull_number: 1,
+    });
+  });
+
+  it('should merge PRs from extra dependency authors', async () => {
+    jest.useFakeTimers({ now: new Date('2022-06-27T00:00:00.000Z') });
+
+    mockClient.graphql.mockResolvedValueOnce({
+      repository: {
+        pullRequests: {
+          nodes: [
+            mockPullRequest({ author: { login: 'backstage-goalie' } }),
+            mockPullRequest({ number: 2, author: { login: 'renovate' } }),
+          ],
+        },
+      },
+    });
+
+    await mergeDependencyPRs(client, repoInfo, log, 0, client, {
+      extraAuthors: ['backstage-goalie'],
+    });
+    expect(mockClient.rest.pulls.merge).toHaveBeenCalledTimes(2);
+    expect(mockClient.rest.pulls.merge).toHaveBeenCalledWith({
+      owner: 'le-owner',
+      repo: 'le-repo',
+      pull_number: 1,
+    });
+    expect(mockClient.rest.pulls.merge).toHaveBeenCalledWith({
+      owner: 'le-owner',
+      repo: 'le-repo',
+      pull_number: 2,
+    });
+  });
+
+  it('should not merge PRs from authors that are not listed', async () => {
+    jest.useFakeTimers({ now: new Date('2022-06-27T00:00:00.000Z') });
+
+    mockClient.graphql.mockResolvedValueOnce({
+      repository: {
+        pullRequests: {
+          nodes: [mockPullRequest({ author: { login: 'backstage-goalie' } })],
+        },
+      },
+    });
+
+    await mergeDependencyPRs(client, repoInfo, log, 0, client, {
+      extraAuthors: ['some-other-bot'],
+    });
+    expect(mockClient.rest.pulls.merge).not.toHaveBeenCalled();
+    expect(log).toBeCalledWith('No mergeable PRs');
   });
 
   it('should not merge PRs from unknown authors', async () => {

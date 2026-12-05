@@ -13,6 +13,13 @@ inputs:
   merge-token:
     description: A GitHub token to use for merging dependency pull requests
     required: false
+  merge-method:
+    description: The merge method to use for dependency pull requests (merge, squash, or rebase)
+    required: false
+    default: merge
+  dependency-pr-authors:
+    description: Comma or newline-separated list of extra PR author logins to treat as dependency bots, in addition to dependabot and renovate. Use the login without the "[bot]" suffix
+    required: false
 outputs: {}
 runs:
   using: node24
