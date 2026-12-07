@@ -80,11 +80,15 @@ runs:
       if: inputs.save-cache == 'true' && steps.cache-modules.outputs.cache-hit != 'true' && steps.cache-yarn.outputs.cache-hit != 'true'
       with:
         path: ${{ steps.yarn-cache.outputs.dir }}
-        key: ${{ inputs.cache-prefix }}-yarn-${{ hashFiles('yarn.lock') }}
+        # Reuse the key computed before install; see the node_modules save below.
+        key: ${{ steps.cache-yarn.outputs.cache-primary-key }}
 
     - name: save all node_modules
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: inputs.save-cache == 'true' && steps.cache-modules.outputs.cache-hit != 'true'
       with:
         path: '**/node_modules'
-        key: ${{ inputs.cache-prefix }}-node_modules-${{ hashFiles('yarn.lock', '**/package.json') }}
+        # Reuse the key computed by the restore step, before install. Hashing
+        # again here would also match every node_modules/**/package.json that
+        # yarn install just wrote, so the saved key would never be looked up.
+        key: ${{ steps.cache-modules.outputs.cache-primary-key }}

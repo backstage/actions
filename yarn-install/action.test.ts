@@ -26,4 +26,19 @@ describe('yarn-install action', () => {
       expect(step).toContain("if: inputs.save-cache == 'true'");
     }
   });
+
+  it('saves caches under the keys computed before install', () => {
+    const action = readFileSync(join(__dirname, 'action.yml'), 'utf8');
+
+    const saveSteps = action.match(
+      /uses: actions\/cache\/save@[\s\S]*?key: .*/g,
+    );
+    expect(saveSteps).toHaveLength(2);
+    for (const step of saveSteps!) {
+      expect(step).not.toContain('hashFiles');
+      expect(step).toMatch(
+        /key: \$\{\{ steps\.cache-\w+\.outputs\.cache-primary-key \}\}/,
+      );
+    }
+  });
 });
