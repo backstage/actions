@@ -6,7 +6,14 @@ type PullRequest = NonNullable<
   NonNullable<Repository['pullRequests']['nodes']>[number]
 >;
 
-const AUTOMERGE_AUTHORS = new Set(['dependabot', 'renovate']);
+const AUTOMERGE_AUTHORS = ['dependabot', 'renovate'];
+
+export type MergeMethod = 'merge' | 'squash' | 'rebase';
+
+export interface MergeDependencyPRsOptions {
+  mergeMethod?: MergeMethod;
+  extraAuthors?: string[];
+}
 
 export async function mergeDependencyPRs(
   client: ReturnType<typeof github.getOctokit>,
@@ -14,8 +21,11 @@ export async function mergeDependencyPRs(
   log = core.info,
   waitTimeMs = 2000,
   mergeClient = client,
+  options: MergeDependencyPRsOptions = {},
 ) {
   const { owner, repo } = repoInfo;
+  const { mergeMethod, extraAuthors = [] } = options;
+  const automergeAuthors = new Set([...AUTOMERGE_AUTHORS, ...extraAuthors]);
 
   const date = new Date();
   if (date.getUTCDay() === 2) {
@@ -86,7 +96,7 @@ export async function mergeDependencyPRs(
       Boolean(
         pr &&
           pr.author?.login &&
-          AUTOMERGE_AUTHORS.has(pr.author.login) &&
+          automergeAuthors.has(pr.author.login) &&
           pr.mergeable === 'MERGEABLE' &&
           pr.changedFiles > 0 &&
           pr.files?.nodes?.length === pr.changedFiles &&
@@ -113,6 +123,7 @@ export async function mergeDependencyPRs(
         owner,
         repo,
         pull_number: pr.number,
+        ...(mergeMethod && { merge_method: mergeMethod }),
       });
     } catch (error) {
       if (
