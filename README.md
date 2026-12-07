@@ -15,6 +15,11 @@ Each action in this repo can be used by referring to the foldername, for example
     cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 ```
 
+`yarn-install` saves its caches only on the default branch by default. Other
+runs, such as pull requests, restore the closest cache from the default branch
+and install only what differs. Set `save-cache` to `'true'` or `'false'` to
+override this.
+
 ## Releases
 
 Releases are generated manually via [GitHub](https://github.com/backstage/actions/releases/new). Create the version tag for the next release, click "Generate release notes", and then publish the release.
