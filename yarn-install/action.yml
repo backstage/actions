@@ -4,6 +4,14 @@ inputs:
   cache-prefix:
     description: The prefix to use for all cache keys to keep different environments separate
     required: true
+  save-cache:
+    description: >-
+      Whether to save the node_modules and global yarn caches after install.
+      Set to 'false' for workflows whose caches are unlikely to be reused,
+      such as dependency update PRs, where every run has a unique yarn.lock.
+      Caches are still restored.
+    required: false
+    default: 'true'
 outputs:
   cache-hit:
     description: Whether the node_modules cache got an exact cache hit
@@ -15,9 +23,9 @@ runs:
   using: composite
   steps:
     # Cache every node_modules folder inside the monorepo
-    - name: cache all node_modules
+    - name: restore all node_modules
       id: cache-modules
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: '**/node_modules'
         # We use both yarn.lock and package.json as cache keys to ensure that
@@ -45,8 +53,9 @@ runs:
         } >> "$GITHUB_OUTPUT"
       shell: bash
 
-    - name: cache global yarn cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    - name: restore global yarn cache
+      id: cache-yarn
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: steps.cache-modules.outputs.cache-hit != 'true'
       with:
         path: ${{ steps.yarn-cache.outputs.dir }}
@@ -60,3 +69,17 @@ runs:
       if: steps.cache-modules.outputs.cache-hit != 'true'
       run: yarn install "$INSTALL_FLAG"
       shell: bash
+
+    - name: save global yarn cache
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.save-cache == 'true' && steps.cache-modules.outputs.cache-hit != 'true' && steps.cache-yarn.outputs.cache-hit != 'true'
+      with:
+        path: ${{ steps.yarn-cache.outputs.dir }}
+        key: ${{ inputs.cache-prefix }}-yarn-${{ hashFiles('yarn.lock') }}
+
+    - name: save all node_modules
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.save-cache == 'true' && steps.cache-modules.outputs.cache-hit != 'true'
+      with:
+        path: '**/node_modules'
+        key: ${{ inputs.cache-prefix }}-node_modules-${{ hashFiles('yarn.lock', '**/package.json') }}

@@ -12,4 +12,15 @@ describe('yarn-install action', () => {
     );
     expect(action).toContain('run: yarn install "$INSTALL_FLAG"');
   });
+
+  it('only saves caches when save-cache is enabled', () => {
+    const action = readFileSync(join(__dirname, 'action.yml'), 'utf8');
+
+    expect(action).not.toMatch(/uses: actions\/cache@/);
+    const saveSteps = action.match(/uses: actions\/cache\/save@.*\n.*\n/g);
+    expect(saveSteps).toHaveLength(2);
+    for (const step of saveSteps!) {
+      expect(step).toContain("if: inputs.save-cache == 'true'");
+    }
+  });
 });

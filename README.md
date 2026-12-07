@@ -15,6 +15,18 @@ Each action in this repo can be used by referring to the foldername, for example
     cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
 ```
 
+Caches are saved after install by default. To restore caches without saving
+new ones, for example in dependency update PRs where every `yarn.lock` is
+unique, set `save-cache: 'false'`:
+
+```yaml
+- name: yarn install
+  uses: backstage/actions/yarn-install@<version>
+  with:
+    cache-prefix: ${{ runner.os }}-v${{ matrix.node-version }}
+    save-cache: ${{ !startsWith(github.head_ref, 'renovate/') }}
+```
+
 ## Releases
 
 Releases are generated manually via [GitHub](https://github.com/backstage/actions/releases/new). Create the version tag for the next release, click "Generate release notes", and then publish the release.
